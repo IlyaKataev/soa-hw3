@@ -54,8 +54,8 @@ paths:
                 $ref: "#/components/schemas/FlightListResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
-        "502":
-          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 
   /flights/{id}:
     get:
@@ -78,8 +78,8 @@ paths:
                 $ref: "#/components/schemas/FlightResponse"
         "404":
           $ref: "#/components/responses/NotFound"
-        "502":
-          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 
   /bookings:
     post:
@@ -309,12 +309,6 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
     Conflict:
       description: Конфликт (недостаточно мест или бронирование уже отменено)
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-    BadGateway:
-      description: Сервис рейсов недоступен
       content:
         application/json:
           schema:

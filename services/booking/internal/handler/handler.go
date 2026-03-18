@@ -37,7 +37,7 @@ func (h *Handler) SearchFlights(ctx context.Context, req api.SearchFlightsReques
 	if err != nil {
 		msg := err.Error()
 		if isUnavailable(err) {
-			return api.SearchFlights502JSONResponse{BadGatewayJSONResponse: api.BadGatewayJSONResponse{Error: msg}}, nil
+			return api.SearchFlights503JSONResponse{ServiceUnavailableJSONResponse: api.ServiceUnavailableJSONResponse{Error: msg}}, nil
 		}
 		return api.SearchFlights400JSONResponse{BadRequestJSONResponse: api.BadRequestJSONResponse{Error: msg}}, nil
 	}
@@ -51,7 +51,7 @@ func (h *Handler) GetFlight(ctx context.Context, req api.GetFlightRequestObject)
 		if isNotFound(err) {
 			return api.GetFlight404JSONResponse{NotFoundJSONResponse: api.NotFoundJSONResponse{Error: msg}}, nil
 		}
-		return api.GetFlight502JSONResponse{BadGatewayJSONResponse: api.BadGatewayJSONResponse{Error: msg}}, nil
+		return api.GetFlight503JSONResponse{ServiceUnavailableJSONResponse: api.ServiceUnavailableJSONResponse{Error: msg}}, nil
 	}
 	return api.GetFlight200JSONResponse(protoFlightToAPI(flight)), nil
 }

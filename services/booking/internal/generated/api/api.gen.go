@@ -121,9 +121,6 @@ type HealthResponse struct {
 	Status string `json:"status"`
 }
 
-// BadGateway defines model for BadGateway.
-type BadGateway = ErrorResponse
-
 // BadRequest defines model for BadRequest.
 type BadRequest = ErrorResponse
 
@@ -568,8 +565,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	return r
 }
 
-type BadGatewayJSONResponse ErrorResponse
-
 type BadRequestJSONResponse ErrorResponse
 
 type ConflictJSONResponse ErrorResponse
@@ -753,11 +748,11 @@ func (response SearchFlights400JSONResponse) VisitSearchFlightsResponse(w http.R
 	return json.NewEncoder(w).Encode(response)
 }
 
-type SearchFlights502JSONResponse struct{ BadGatewayJSONResponse }
+type SearchFlights503JSONResponse struct{ ServiceUnavailableJSONResponse }
 
-func (response SearchFlights502JSONResponse) VisitSearchFlightsResponse(w http.ResponseWriter) error {
+func (response SearchFlights503JSONResponse) VisitSearchFlightsResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(502)
+	w.WriteHeader(503)
 
 	return json.NewEncoder(w).Encode(response)
 }
@@ -788,11 +783,11 @@ func (response GetFlight404JSONResponse) VisitGetFlightResponse(w http.ResponseW
 	return json.NewEncoder(w).Encode(response)
 }
 
-type GetFlight502JSONResponse struct{ BadGatewayJSONResponse }
+type GetFlight503JSONResponse struct{ ServiceUnavailableJSONResponse }
 
-func (response GetFlight502JSONResponse) VisitGetFlightResponse(w http.ResponseWriter) error {
+func (response GetFlight503JSONResponse) VisitGetFlightResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(502)
+	w.WriteHeader(503)
 
 	return json.NewEncoder(w).Encode(response)
 }
