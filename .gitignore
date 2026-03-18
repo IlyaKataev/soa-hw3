@@ -1,0 +1,6 @@
+.env
+*.local
+
+# Go binaries
+/services/flight/flight-service
+/services/booking/booking-service

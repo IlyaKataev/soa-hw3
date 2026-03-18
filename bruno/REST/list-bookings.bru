@@ -1,0 +1,11 @@
+meta {
+  name: List Bookings
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{base_url}}/bookings?user_id={{user_id}}
+  body: none
+  auth: none
+}

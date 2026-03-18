@@ -1,0 +1,21 @@
+meta {
+  name: Create Booking 1
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/bookings
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "user_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    "flight_id": "{{su0001_flight_id}}",
+    "passenger_name": "Иван Иванов",
+    "passenger_email": "ivan@example.com",
+    "seat_count": 1
+  }
+}

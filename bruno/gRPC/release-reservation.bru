@@ -1,0 +1,26 @@
+meta {
+  name: ReleaseReservation
+  type: grpc
+  seq: 5
+}
+
+grpc {
+  url: {{grpc_host}}
+  method: /flight.v1.FlightService/ReleaseReservation
+  body: grpc
+  auth: inherit
+  methodType: unary
+}
+
+metadata {
+  x-api-key: {{api_key}}
+}
+
+body:grpc {
+  name: message 1
+  content: '''
+    {
+      "booking_id": "{{booking_id}}"
+    }
+  '''
+}

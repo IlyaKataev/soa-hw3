@@ -1,0 +1,8 @@
+package: api
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+output: internal/generated/api/api.gen.go
+output-options:
+  skip-prune: false

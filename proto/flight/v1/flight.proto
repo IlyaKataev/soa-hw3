@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package flight.v1;
+
+option go_package = "hw3/gen/flight/v1;flightv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum FlightStatus {
+  FLIGHT_STATUS_UNSPECIFIED = 0;
+  FLIGHT_STATUS_SCHEDULED   = 1;
+  FLIGHT_STATUS_DEPARTED    = 2;
+  FLIGHT_STATUS_CANCELLED   = 3;
+  FLIGHT_STATUS_COMPLETED   = 4;
+}
+
+enum ReservationStatus {
+  RESERVATION_STATUS_UNSPECIFIED = 0;
+  RESERVATION_STATUS_ACTIVE      = 1;
+  RESERVATION_STATUS_RELEASED    = 2;
+  RESERVATION_STATUS_EXPIRED     = 3;
+}
+
+// ---------------------------------------------------------------------------
+// Messages
+// ---------------------------------------------------------------------------
+
+message Flight {
+  string                    id              = 1;
+  string                    flight_number   = 2;
+  string                    airline         = 3;
+  string                    origin          = 4;  // IATA code, e.g. "SVO"
+  string                    destination     = 5;  // IATA code, e.g. "LED"
+  google.protobuf.Timestamp departure_at    = 6;
+  google.protobuf.Timestamp arrival_at      = 7;
+  int32                     total_seats     = 8;
+  int32                     available_seats = 9;
+  int64                     price_cents     = 10; // price per seat in cents
+  FlightStatus              status          = 11;
+}
+
+// ---------------------------------------------------------------------------
+// SearchFlights
+// ---------------------------------------------------------------------------
+
+message SearchFlightsRequest {
+  string origin      = 1; // required
+  string destination = 2; // required
+  // optional: filter by departure date (only date part is used)
+  google.protobuf.Timestamp date = 3;
+}
+
+message SearchFlightsResponse {
+  repeated Flight flights = 1;
+}
+
+// ---------------------------------------------------------------------------
+// GetFlight
+// ---------------------------------------------------------------------------
+
+message GetFlightRequest {
+  string flight_id = 1;
+}
+
+message GetFlightResponse {
+  Flight flight = 1;
+}
+
+// ---------------------------------------------------------------------------
+// ReserveSeats
+// ---------------------------------------------------------------------------
+
+message ReserveSeatsRequest {
+  string flight_id   = 1;
+  string booking_id  = 2; // idempotency key
+  int32  seat_count  = 3;
+}
+
+message ReserveSeatsResponse {
+  string reservation_id = 1;
+}
+
+// ---------------------------------------------------------------------------
+// ReleaseReservation
+// ---------------------------------------------------------------------------
+
+message ReleaseReservationRequest {
+  string booking_id = 1;
+}
+
+message ReleaseReservationResponse {}
+
+// ---------------------------------------------------------------------------
+// Service
+// ---------------------------------------------------------------------------
+
+service FlightService {
+  // SearchFlights returns SCHEDULED flights matching origin/destination and optional date.
+  // Errors: INVALID_ARGUMENT
+  rpc SearchFlights(SearchFlightsRequest) returns (SearchFlightsResponse);
+
+  // GetFlight returns flight details by ID.
+  // Errors: NOT_FOUND
+  rpc GetFlight(GetFlightRequest) returns (GetFlightResponse);
+
+  // ReserveSeats atomically decrements available_seats and creates a SeatReservation.
+  // Idempotent: repeated calls with the same booking_id return the existing reservation.
+  // Errors: NOT_FOUND, RESOURCE_EXHAUSTED, INVALID_ARGUMENT, UNAUTHENTICATED
+  rpc ReserveSeats(ReserveSeatsRequest) returns (ReserveSeatsResponse);
+
+  // ReleaseReservation returns seats back and marks reservation as RELEASED.
+  // Errors: NOT_FOUND, UNAUTHENTICATED
+  rpc ReleaseReservation(ReleaseReservationRequest) returns (ReleaseReservationResponse);
+}

@@ -1,0 +1,138 @@
+services:
+
+  postgres-flight:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: flightdb
+      POSTGRES_USER: flight
+      POSTGRES_PASSWORD: ${FLIGHT_DB_PASSWORD:-secret}
+    volumes:
+      - postgres-flight-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flight -d flightdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-booking:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: bookingdb
+      POSTGRES_USER: booking
+      POSTGRES_PASSWORD: ${BOOKING_DB_PASSWORD:-secret}
+    volumes:
+      - postgres-booking-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U booking -d bookingdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis-master:
+    image: redis:8-alpine
+    command: redis-server --save "" --appendonly no
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis-replica:
+    image: redis:8-alpine
+    command: redis-server --replicaof redis-master 6379 --save "" --appendonly no
+    depends_on:
+      redis-master:
+        condition: service_healthy
+
+  redis-sentinel:
+    image: redis:8-alpine
+    command: redis-sentinel /etc/redis/sentinel.conf
+    volumes:
+      - ./redis/sentinel.conf:/etc/redis/sentinel.conf
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-replica:
+        condition: service_started
+
+  flight-migrator:
+    image: migrate/migrate
+    volumes:
+      - ./services/flight/internal/db/migrations:/migrations:ro
+    command: ["-path", "/migrations", "-database", "postgres://flight:${FLIGHT_DB_PASSWORD:-secret}@postgres-flight:5432/flightdb?sslmode=disable", "up"]
+    depends_on:
+      postgres-flight:
+        condition: service_healthy
+
+  flight-service:
+    build:
+      context: .
+      dockerfile: services/flight/Dockerfile
+    ports:
+      - "50051:50051"
+    environment:
+      DATABASE_URL: postgres://flight:${FLIGHT_DB_PASSWORD:-secret}@postgres-flight:5432/flightdb?sslmode=disable
+      GRPC_PORT: "50051"
+      API_KEY: ${FLIGHT_API_KEY:-changeme}
+      REDIS_MODE: sentinel
+      REDIS_ADDR: redis-master:6379
+      REDIS_SENTINEL_ADDRS: redis-sentinel:26379
+      REDIS_SENTINEL_MASTER: mymaster
+      FLIGHT_TTL: 5m
+      SEARCH_TTL: 5m
+    depends_on:
+      flight-migrator:
+        condition: service_completed_successfully
+      redis-master:
+        condition: service_healthy
+      redis-sentinel:
+        condition: service_started
+
+  booking-migrator:
+    image: migrate/migrate
+    volumes:
+      - ./services/booking/internal/db/migrations:/migrations:ro
+    command: ["-path", "/migrations", "-database", "postgres://booking:${BOOKING_DB_PASSWORD:-secret}@postgres-booking:5432/bookingdb?sslmode=disable", "up"]
+    depends_on:
+      postgres-booking:
+        condition: service_healthy
+
+  booking-service:
+    build:
+      context: .
+      dockerfile: services/booking/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: postgres://booking:${BOOKING_DB_PASSWORD:-secret}@postgres-booking:5432/bookingdb?sslmode=disable
+      HTTP_PORT: "8080"
+      FLIGHT_SERVICE_ADDR: flight-service:50051
+      FLIGHT_API_KEY: ${FLIGHT_API_KEY:-changeme}
+      CB_FAILURE_THRESHOLD: "5"
+      CB_OPEN_TIMEOUT: 15s
+    depends_on:
+      booking-migrator:
+        condition: service_completed_successfully
+      flight-service:
+        condition: service_started
+
+  adminer:
+    image: adminer:4
+    ports:
+      - "5050:8080"
+    depends_on:
+      - postgres-flight
+      - postgres-booking
+
+  swagger-ui:
+    image: swaggerapi/swagger-ui
+    ports:
+      - "8081:8080"
+    volumes:
+      - ./services/booking/api/openapi.yaml:/tmp/openapi.yaml:ro
+    environment:
+      SWAGGER_JSON: /tmp/openapi.yaml
+
+volumes:
+  postgres-flight-data:
+  postgres-booking-data:

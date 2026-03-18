@@ -1,0 +1,11 @@
+meta {
+  name: Cancel Booking
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{base_url}}/bookings/{{booking_id}}/cancel
+  body: none
+  auth: none
+}

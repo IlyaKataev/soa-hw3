@@ -1,0 +1,26 @@
+meta {
+  name: GetFlight
+  type: grpc
+  seq: 3
+}
+
+grpc {
+  url: {{grpc_host}}
+  method: /flight.v1.FlightService/GetFlight
+  body: grpc
+  auth: inherit
+  methodType: unary
+}
+
+metadata {
+  x-api-key: {{api_key}}
+}
+
+body:grpc {
+  name: message 1
+  content: '''
+    {
+      "flight_id": "{{flight_id}}"
+    }
+  '''
+}

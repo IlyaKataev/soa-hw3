@@ -1,0 +1,21 @@
+meta {
+  name: Book Too Many Seats (409)
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{base_url}}/bookings
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "user_id": "{{user_id}}",
+    "flight_id": "{{flight_id}}",
+    "passenger_name": "Тест Тестов",
+    "passenger_email": "test@example.com",
+    "seat_count": 9999
+  }
+}

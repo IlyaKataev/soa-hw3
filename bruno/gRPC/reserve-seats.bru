@@ -1,0 +1,28 @@
+meta {
+  name: ReserveSeats
+  type: grpc
+  seq: 4
+}
+
+grpc {
+  url: {{grpc_host}}
+  method: /flight.v1.FlightService/ReserveSeats
+  body: grpc
+  auth: inherit
+  methodType: unary
+}
+
+metadata {
+  x-api-key: {{api_key}}
+}
+
+body:grpc {
+  name: message 1
+  content: '''
+    {
+      "flight_id": "{{flight_id}}",
+      "booking_id": "{{booking_id}}",
+      "seat_count": 2
+    }
+  '''
+}

@@ -1,0 +1,23 @@
+meta {
+  name: SearchFlights (no auth)
+  type: grpc
+  seq: 2
+}
+
+grpc {
+  url: {{grpc_host}}
+  method: /flight.v1.FlightService/SearchFlights
+  body: grpc
+  auth: inherit
+  methodType: unary
+}
+
+body:grpc {
+  name: message 1
+  content: '''
+    {
+      "origin": "SVO",
+      "destination": "LED"
+    }
+  '''
+}

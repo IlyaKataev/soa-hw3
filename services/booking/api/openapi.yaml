@@ -1,0 +1,327 @@
+openapi: "3.0.3"
+info:
+  title: Сервис бронирования авиабилетов
+  description: REST API для поиска рейсов и управления бронированиями
+  version: "1.0.0"
+
+paths:
+  /health:
+    get:
+      operationId: healthCheck
+      summary: Healthcheck
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /flights:
+    get:
+      operationId: searchFlights
+      summary: Поиск рейсов
+      description: Поиск доступных рейсов по маршруту и дате
+      parameters:
+        - name: origin
+          in: query
+          required: true
+          description: Код аэропорта вылета
+          schema:
+            type: string
+            example: SVO
+        - name: destination
+          in: query
+          required: true
+          description: Код аэропорта прилёта
+          schema:
+            type: string
+            example: LED
+        - name: date
+          in: query
+          required: false
+          description: Дата вылета в формате YYYY-MM-DD
+          schema:
+            type: string
+            format: date
+            example: "2026-04-01"
+      responses:
+        "200":
+          description: Список рейсов со статусом SCHEDULED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FlightListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+
+  /flights/{id}:
+    get:
+      operationId: getFlight
+      summary: Получить рейс по ID
+      description: Возвращает детальную информацию о рейсе. Проксирует вызов GetFlight к Flight Service
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Данные рейса
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FlightResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+
+  /bookings:
+    post:
+      operationId: createBooking
+      summary: Создать бронирование
+      description: |
+        Создаёт бронирование авиабилета. Флоу:
+        1. GetFlight → получить данные рейса и цену из Flight Service
+        2. ReserveSeats → атомарно зарезервировать места
+        3. Зафиксировать цену (total_price = seat_count × price_cents)
+        4. Сохранить бронирование со статусом CONFIRMED
+        Если резервирование не удалось — бронирование не создаётся.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookingRequest"
+      responses:
+        "201":
+          description: Бронирование создано
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    get:
+      operationId: listBookings
+      summary: Список бронирований пользователя
+      parameters:
+        - name: user_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Список бронирований
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /bookings/{id}:
+    get:
+      operationId: getBooking
+      summary: Получить бронирование по ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Данные бронирования
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /bookings/{id}/cancel:
+    post:
+      operationId: cancelBooking
+      summary: Отменить бронирование
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Бронирование отменено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: ok
+
+    FlightResponse:
+      type: object
+      required: [id, flight_number, airline, origin, destination, departure_at, arrival_at, total_seats, available_seats, price_cents, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        flight_number:
+          type: string
+        airline:
+          type: string
+        origin:
+          type: string
+        destination:
+          type: string
+        departure_at:
+          type: string
+          format: date-time
+        arrival_at:
+          type: string
+          format: date-time
+        total_seats:
+          type: integer
+        available_seats:
+          type: integer
+        price_cents:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [SCHEDULED, DEPARTED, CANCELLED, COMPLETED]
+
+    FlightListResponse:
+      type: object
+      required: [flights]
+      properties:
+        flights:
+          type: array
+          items:
+            $ref: "#/components/schemas/FlightResponse"
+
+    CreateBookingRequest:
+      type: object
+      required: [user_id, flight_id, passenger_name, passenger_email, seat_count]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        flight_id:
+          type: string
+          format: uuid
+        passenger_name:
+          type: string
+        passenger_email:
+          type: string
+          format: email
+        seat_count:
+          type: integer
+          minimum: 1
+
+    BookingResponse:
+      type: object
+      required: [id, user_id, flight_id, passenger_name, passenger_email, seat_count, total_price, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        flight_id:
+          type: string
+          format: uuid
+        passenger_name:
+          type: string
+        passenger_email:
+          type: string
+        seat_count:
+          type: integer
+        total_price:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [CONFIRMED, CANCELLED]
+        created_at:
+          type: string
+          format: date-time
+
+    BookingListResponse:
+      type: object
+      required: [bookings]
+      properties:
+        bookings:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookingResponse"
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Некорректный запрос
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Не найдено
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: Конфликт (недостаточно мест или бронирование уже отменено)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    BadGateway:
+      description: Сервис рейсов недоступен
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    ServiceUnavailable:
+      description: Сервис временно недоступен (Circuit Breaker открыт)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
